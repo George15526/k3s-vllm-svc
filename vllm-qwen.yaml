@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm
+  namespace: llm
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: vllm
+  template:
+    metadata:
+      labels:
+        app: vllm
+    spec:
+      runtimeClassName: nvidia
+      enableServiceLinks: false
+      containers:
+      - name: vllm
+        image: vllm/vllm-openai:v0.7.3
+        imagePullPolicy: IfNotPresent
+        args:
+          - --model
+          - Qwen/Qwen2.5-3B-Instruct
+          - --host
+          - 0.0.0.0
+          - --port
+          - "8000"
+          - --max-model-len
+          - "4096"
+        env:
+          - name: HF_HOME
+            value: /data/hf
+        ports:
+          - containerPort: 8000
+        resources:
+          limits:
+            nvidia.com/gpu: 1
+          requests:
+            nvidia.com/gpu: 1
+        volumeMounts:
+          - name: hf
+            mountPath: /data/hf
+      volumes:
+        - name: hf
+          persistentVolumeClaim:
+            claimName: hf-cache
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm-svc
+  namespace: llm
+spec:
+  selector:
+    app: vllm
+  ports:
+    - port: 8000
+      targetPort: 8000
+      protocol: TCP
